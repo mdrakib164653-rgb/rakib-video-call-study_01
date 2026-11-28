@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#101827">
+<title>Rakib Video Call</title>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<style>
+:root{color-scheme:dark;--bg:#0b1220;--panel:#151f31;--line:#26354c;--muted:#9aabc2;--accent:#4f8cff;--green:#20c997}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at top,#1a2b49 0,#0b1220 55%);font-family:system-ui,-apple-system,"Noto Sans Bengali",sans-serif;color:#f4f7fb;min-height:100vh}
+.wrap{max-width:980px;margin:auto;padding:24px 16px 40px}.brand{text-align:center;margin:8px 0 24px}.brand h1{font-size:clamp(26px,5vw,38px);margin:0}.brand p{color:var(--muted);margin:8px 0}
+.panel{background:rgba(21,31,49,.94);border:1px solid var(--line);border-radius:20px;padding:18px;margin:14px 0;box-shadow:0 16px 45px #0003}
+.status{display:flex;align-items:center;gap:9px;color:var(--muted);font-size:14px}.dot{width:9px;height:9px;border-radius:50%;background:#f0ad4e}.dot.ok{background:var(--green)}
+.videos{display:grid;grid-template-columns:1fr 1fr;gap:12px}.videoBox{position:relative;background:#070b12;border:1px solid var(--line);border-radius:16px;overflow:hidden;aspect-ratio:16/11;display:grid;place-items:center}.videoBox video{width:100%;height:100%;object-fit:cover}.tag{position:absolute;left:10px;bottom:10px;background:#0009;padding:5px 9px;border-radius:20px;font-size:12px}.placeholder{color:#8494aa;text-align:center;font-size:14px;padding:12px}
+.actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}button{border:0;border-radius:12px;padding:12px 16px;font-size:15px;font-weight:650;cursor:pointer;color:white;background:var(--accent)}button:disabled{opacity:.45;cursor:not-allowed}.secondary{background:#2a3a52}.green{background:#128568}.red{background:#c94758}.controls{display:grid;grid-template-columns:1fr 1fr;gap:10px}.controls input{min-width:0;width:100%;background:#0d1727;border:1px solid var(--line);border-radius:12px;padding:13px;color:white;font-size:15px;outline:none}.controls input:focus{border-color:var(--accent)}.field{display:flex;flex-direction:column;gap:8px}.field label{font-size:13px;color:var(--muted)}.full{grid-column:1/-1}.myid{word-break:break-all;background:#0d1727;border:1px dashed #486080;border-radius:12px;padding:12px;font-family:monospace;font-size:14px;min-height:44px}.hint{font-size:13px;line-height:1.7;color:var(--muted)}.toast{min-height:22px;color:#ffd18a;font-size:14px;margin-top:10px}
+@media(max-width:620px){.videos{grid-template-columns:1fr}.videoBox{aspect-ratio:16/10}.controls{grid-template-columns:1fr}.full{grid-column:auto}.panel{padding:14px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+ <header class="brand"><h1>📹 Rakib Video Call</h1><p>দুজনের জন্য সহজ ও ব্যক্তিগত ভিডিও কল</p></header>
+ <section class="panel">
+  <div class="status"><span class="dot" id="dot"></span><span id="status">সার্ভারের সঙ্গে সংযোগ হচ্ছে...</span></div>
+  <div class="videos" style="margin-top:15px">
+   <div class="videoBox"><video id="localVideo" autoplay playsinline muted></video><div class="placeholder" id="localPlaceholder">তোমার ক্যামেরা এখনো চালু হয়নি</div><span class="tag">তুমি</span></div>
+   <div class="videoBox"><video id="remoteVideo" autoplay playsinline></video><div class="placeholder" id="remotePlaceholder">অন্যজন যোগ দিলে এখানে দেখা যাবে</div><span class="tag">অন্যজন</span></div>
+  </div>
+  <div class="actions">
+   <button class="green" id="startBtn">ক্যামেরা চালু করো</button>
+   <button class="secondary" id="micBtn" disabled>🎙️ মাইক বন্ধ</button>
+   <button class="secondary" id="camBtn" disabled>📷 ক্যামেরা বন্ধ</button>
+   <button class="red" id="endBtn" disabled>কল শেষ</button>
+  </div>
+  <div class="toast" id="message" role="status"></div>
+ </section>
+ <section class="panel">
+  <h3 style="margin:0 0 12px">তোমার কল আইডি</h3>
+  <div class="myid" id="myId">সংযোগ হলে এখানে আইডি আসবে...</div>
+  <div class="actions"><button class="secondary" id="copyBtn" disabled>আইডি কপি করো</button><button class="secondary" id="shareBtn" disabled>শেয়ার করো</button></div>
+ </section>
+ <section class="panel">
+  <h3 style="margin:0 0 14px">অন্যজনের সঙ্গে যুক্ত হও</h3>
+  <div class="controls">
+   <div class="field full"><label for="remoteId">অন্যজনের দেওয়া কল আইডি লিখো</label><input id="remoteId" placeholder="যেমন: rakib-123456" autocomplete="off"></div>
+   <button class="green full" id="callBtn" disabled>ভিডিও কল শুরু করো</button>
+  </div>
+  <p class="hint">ব্যবহার: দুজনেই ওয়েবসাইট খুলে ক্যামেরা চালু করবে। একজন নিজের আইডি কপি করে অন্যজনকে পাঠাবে। অন্যজন আইডি লিখে “ভিডিও কল শুরু করো” চাপবে।</p>
+ </section>
+ <section class="panel" id="studyPanel">
+  <h3 style="margin:0 0 8px">📚 ChatGPT Study Assistant</h3>
+  <p class="hint" style="margin:0 0 14px">বাংলায় পড়াশোনার প্রশ্ন তৈরি করে ChatGPT-তে নিয়ে যাও। এটি ChatGPT-এর অফিসিয়াল ওয়েবসাইট খুলবে; সেখানে লগইন করে প্রশ্ন পাঠাতে পারবে।</p>
+  <div class="field">
+   <label for="studyQuestion">তোমার পড়াশোনার প্রশ্ন</label>
+   <textarea id="studyQuestion" rows="4" style="width:100%;resize:vertical;background:#0d1727;border:1px solid var(--line);border-radius:12px;padding:13px;color:white;font:inherit" placeholder="যেমন: চাহিদার স্থিতিস্থাপকতা সহজ বাংলায় উদাহরণসহ বুঝিয়ে দাও।">আমি বাংলায় পড়াশোনা করতে চাই। নিচের বিষয়টি সহজ ভাষায় ধাপে ধাপে বুঝিয়ে দাও, উদাহরণ দাও এবং শেষে ৫টি অনুশীলনী প্রশ্ন দাও: </textarea>
+  </div>
+  <div class="actions">
+   <button class="secondary" id="copyStudyBtn">প্রশ্ন কপি করো</button>
+   <a href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer" style="display:inline-flex;align-items:center;text-decoration:none;background:#128568;color:white;border-radius:12px;padding:12px 16px;font-weight:650">ChatGPT খুলুন ↗</a>
+  </div>
+  <p class="hint" style="margin-bottom:0">ব্যবহার: প্রশ্ন লিখে “প্রশ্ন কপি করো” চাপো, তারপর ChatGPT খুলে কপি করা প্রশ্নটি পেস্ট করে পাঠাও। ভিডিও কল চালু রেখেও অন্য ট্যাবে পড়াশোনা করতে পারবে।</p>
+  <div class="toast" id="studyMessage" role="status"></div>
+ </section>
+ <p class="hint" style="text-align:center">এই সাইটটি WebRTC ব্যবহার করে। ক্যামেরা/মাইক চালাতে HTTPS সংযোগ ও ব্রাউজারের অনুমতি প্রয়োজন।</p>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+let peer=null, stream=null, currentCall=null, micOn=true, camOn=true;
+function status(t,ok=false){$('status').textContent=t;$('dot').className=ok?'dot ok':'dot'}
+function msg(t){$('message').textContent=t}
+function showLocal(){ $('localVideo').srcObject=stream; $('localPlaceholder').style.display='none';}
+function showRemote(s){$('remoteVideo').srcObject=s;$('remotePlaceholder').style.display='none';}
+function clearRemote(){ $('remoteVideo').srcObject=null;$('remotePlaceholder').style.display='block';}
+function finishCall(){if(currentCall){currentCall.close();currentCall=null;}clearRemote();$('endBtn').disabled=true;msg('কল শেষ হয়েছে।');}
+function handleCall(call){
+ if(currentCall){call.close();return;}
+ currentCall=call;call.answer(stream);
+ call.on('stream',s=>{showRemote(s);$('endBtn').disabled=false;msg('ভিডিও কল সংযুক্ত হয়েছে।');});
+ call.on('close',()=>{currentCall=null;clearRemote();$('endBtn').disabled=true;msg('অন্যজন কল শেষ করেছেন।');});
+ call.on('error',e=>{msg('কলের সমস্যা: '+e.message);finishCall();});
+}
+async function start(){
+ $('startBtn').disabled=true;msg('ক্যামেরা ও মাইক্রোফোনের অনুমতি চাওয়া হচ্ছে...');
+ try{
+  stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user'},audio:true});
+  showLocal();
+  const id='rakib-'+Math.random().toString(36).slice(2,9);
+  peer=new Peer(id,{host:'0.peerjs.com',port:443,path:'/',secure:true,debug:1});
+  peer.on('open',myId=>{
+   $('myId').textContent=myId;$('copyBtn').disabled=false;$('shareBtn').disabled=false;$('callBtn').disabled=false;
+   $('micBtn').disabled=false;$('camBtn').disabled=false;status('অনলাইনে আছো — কলের জন্য প্রস্তুত',true);msg('তোমার আইডি অন্যজনকে পাঠাও।');
+  });
+  peer.on('call',handleCall);
+  peer.on('error',e=>{status('সংযোগে সমস্যা');msg('সার্ভার/নেটওয়ার্ক সমস্যা: '+e.type+'. পেজ রিফ্রেশ করে আবার চেষ্টা করো।');$('startBtn').disabled=false;});
+  peer.on('disconnected',()=>status('সার্ভার থেকে বিচ্ছিন্ন — পুনরায় সংযোগের চেষ্টা করো'));
+ }catch(e){$('startBtn').disabled=false;msg('ক্যামেরা চালু করা যায়নি: '+e.message+'. ব্রাউজারের Camera ও Microphone permission পরীক্ষা করো।');}
+}
+$('startBtn').onclick=start;
+$('callBtn').onclick=()=>{
+ const id=$('remoteId').value.trim();
+ if(!id){msg('অন্যজনের কল আইডি লিখো।');return;}
+ if(!peer||!stream){msg('আগে নিজের ক্যামেরা চালু করো।');return;}
+ if(id===peer.id){msg('নিজের আইডিতে কল করা যাবে না।');return;}
+ const call=peer.call(id,stream);
+ if(!call){msg('কল শুরু করা যায়নি। আইডি পরীক্ষা করো।');return;}
+ currentCall=call;$('endBtn').disabled=false;msg('অন্যজনের উত্তর অপেক্ষা করছি...');
+ call.on('stream',s=>{showRemote(s);msg('ভিডিও কল সংযুক্ত হয়েছে।');});
+ call.on('close',()=>{currentCall=null;clearRemote();$('endBtn').disabled=true;msg('কল শেষ হয়েছে।');});
+ call.on('error',e=>{msg('কল সংযোগে সমস্যা: '+e.message);finishCall();});
+};
+$('micBtn').onclick=()=>{if(!stream)return;micOn=!micOn;stream.getAudioTracks().forEach(t=>t.enabled=micOn);$('micBtn').textContent=micOn?'🎙️ মাইক বন্ধ':'🔇 মাইক চালু';};
+$('camBtn').onclick=()=>{if(!stream)return;camOn=!camOn;stream.getVideoTracks().forEach(t=>t.enabled=camOn);$('camBtn').textContent=camOn?'📷 ক্যামেরা বন্ধ':'📷 ক্যামেরা চালু';};
+$('endBtn').onclick=finishCall;
+$('copyBtn').onclick=async()=>{try{await navigator.clipboard.writeText($('myId').textContent);msg('কল আইডি কপি হয়েছে।');}catch(e){msg('আইডি সিলেক্ট করে কপি করো।');}};
+$('shareBtn').onclick=async()=>{const data={title:'Rakib Video Call',text:'আমার সঙ্গে ভিডিও কলে যোগ দাও। আমার কল আইডি: '+$('myId').textContent};if(navigator.share){try{await navigator.share(data)}catch(e){}}else{$('copyBtn').click();}};
+$('copyStudyBtn').onclick=async()=>{const q=$('studyQuestion').value.trim();if(!q){$('studyMessage').textContent='আগে তোমার প্রশ্নটি লিখো।';return;}try{await navigator.clipboard.writeText(q);$('studyMessage').textContent='প্রশ্ন কপি হয়েছে। এবার ChatGPT খুলে পেস্ট করো।';}catch(e){$('studyQuestion').focus();$('studyQuestion').select();$('studyMessage').textContent='প্রশ্নটি সিলেক্ট করা হয়েছে—কপি করে ChatGPT-তে পেস্ট করো।';}};
+window.addEventListener('beforeunload',()=>{if(currentCall)currentCall.close();if(peer)peer.destroy();if(stream)stream.getTracks().forEach(t=>t.stop());});
+if(!navigator.mediaDevices?.getUserMedia){status('এই ব্রাউজারে ক্যামেরা সাপোর্ট নেই');msg('Chrome বা অন্য আধুনিক ব্রাউজারে HTTPS লিংক দিয়ে খুলে চেষ্টা করো।');}
+</script>
+</body>
+</html>
